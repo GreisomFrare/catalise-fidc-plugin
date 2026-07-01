@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Logs — Catálise</title>
+  <script>
+    (function () {
+      const t = localStorage.getItem("viasoft-theme") || "dark";
+      document.documentElement.setAttribute("data-bs-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    .desc-erro { font-size: 0.8rem; word-break: break-word; max-width: 420px; }
+    .endpoint-col { font-size: 0.75rem; color: var(--bs-secondary-color); word-break: break-all; max-width: 200px; }
+  </style>
+</head>
+<body>
+
+
+<nav class="navbar navbar-catalise px-3 py-2">
+  <span class="navbar-brand mb-0 fw-semibold">
+    <i class="bi bi-journal-text me-2"></i>Catálise — Logs de Integração
+  </span>
+  <div class="d-flex gap-2">
+    <a href="/catalise_integracao.html" class="btn btn-sm btn-outline-light">
+      <i class="bi bi-arrow-left me-1"></i>Voltar
+    </a>
+    <button id="btn-tema" class="btn btn-sm btn-outline-light"></button>
+  </div>
+</nav>
+
+<!-- Filtros -->
+<div class="container-fluid py-2 px-3">
+  <div class="card">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-auto">
+          <label class="form-label mb-0" style="font-size:.8rem;">Data de</label>
+          <input type="date" class="form-control form-control-sm" id="f-dt-ini">
+        </div>
+        <div class="col-auto">
+          <label class="form-label mb-0" style="font-size:.8rem;">até</label>
+          <input type="date" class="form-control form-control-sm" id="f-dt-fim">
+        </div>
+        <div class="col-auto">
+          <label class="form-label mb-0" style="font-size:.8rem;">Empresa</label>
+          <input type="text" class="form-control form-control-sm" id="f-empresa" style="width:100px;" placeholder="Código">
+        </div>
+        <div class="col-auto">
+          <label class="form-label mb-0" style="font-size:.8rem;">Duplicata</label>
+          <input type="text" class="form-control form-control-sm font-monospace" id="f-duprec" style="width:130px;">
+        </div>
+        <div class="col-auto d-flex gap-1">
+          <button class="btn btn-sm btn-primary" id="btn-filtrar">
+            <i class="bi bi-search me-1"></i>Filtrar
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" id="btn-limpar">
+            <i class="bi bi-x-circle me-1"></i>Limpar
+          </button>
+        </div>
+        <div class="col-auto ms-auto text-muted small" id="total-logs"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tabela -->
+<div class="container-fluid px-3" style="overflow-x:auto;">
+  <table class="table table-sm table-hover table-bordered">
+    <thead class="table-dark">
+      <tr>
+        <th style="width:50px;" class="num-col">Seq.</th>
+        <th style="width:150px;">Data/Hora</th>
+        <th style="width:90px;">Código</th>
+        <th>Descrição</th>
+        <th style="width:80px;">Empresa</th>
+        <th style="width:110px;">Duplicata</th>
+        <th>Endpoint</th>
+      </tr>
+    </thead>
+    <tbody id="tbody-logs"></tbody>
+  </table>
+  <div id="vazio" class="text-center py-5 text-muted" style="display:none;">
+    <i class="bi bi-check-circle fs-1 d-block mb-2 text-success"></i>
+    Nenhum log encontrado para os filtros informados.
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/assets/catalise.js"></script>
+<script>
+inicializarTema();
+
+(async () => {
+  const ctx = await verificarAcesso();
+  if (!ctx) return;
+  // Padrão: últimos 7 dias
+  const hoje = new Date();
+  const ini  = new Date(hoje);
+  ini.setDate(ini.getDate() - 7);
+  document.getElementById("f-dt-fim").value = hoje.toISOString().slice(0, 10);
+  document.getElementById("f-dt-ini").value = ini.toISOString().slice(0, 10);
+  await carregarLogs();
+})();
+
+function fmtDateParam(id) {
+  const v = document.getElementById(id).value;
+  if (!v) return null;
+  const [y, m, d] = v.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+async function carregarLogs() {
+  const tbody = document.getElementById("tbody-logs");
+  tbody.innerHTML = `<tr><td colspan="7" class="text-center py-3">
+    <span class="spinner-border spinner-border-sm me-2"></span>Carregando...</td></tr>`;
+  document.getElementById("vazio").style.display = "none";
+
+  const params = new URLSearchParams();
+  const di = fmtDateParam("f-dt-ini");
+  const df = fmtDateParam("f-dt-fim");
+  if (di) params.set("dt_ini", di);
+  if (df) params.set("dt_fim", df);
+  const emp = document.getElementById("f-empresa").value.trim();
+  const dup = document.getElementById("f-duprec").value.trim();
+  if (emp) params.set("empresa", emp);
+  if (dup) params.set("duprec", dup);
+
+  try {
+    const r = await fetch("/api/catalise/logs?" + params.toString());
+    const logs = await r.json();
+    if (logs.erro) throw new Error(logs.erro);
+
+    document.getElementById("total-logs").textContent =
+      logs.length ? `${logs.length} registro(s)` : "";
+
+    if (!logs.length) {
+      tbody.innerHTML = "";
+      document.getElementById("vazio").style.display = "";
+      return;
+    }
+
+    tbody.innerHTML = logs.map(l => {
+      const codCls = l.cod_erro === "0" || !l.cod_erro
+        ? "text-success" : "text-danger fw-semibold";
+      return `<tr>
+        <td class="num-col font-monospace">${l.seq}</td>
+        <td class="font-monospace small">${l.dt_hora || "—"}</td>
+        <td class="${codCls} font-monospace">${l.cod_erro || "—"}</td>
+        <td class="desc-erro">${escapeHtml(l.desc_erro || "—")}</td>
+        <td class="text-center">${l.empresa || "—"}</td>
+        <td class="font-monospace">${l.duprec || "—"}</td>
+        <td class="endpoint-col">${escapeHtml(l.endpoint || "—")}</td>
+      </tr>`;
+    }).join("");
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="7" class="text-danger text-center py-3">Erro: ${e.message}</td></tr>`;
+  }
+}
+
+function escapeHtml(s) {
+  return String(s)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+document.getElementById("btn-filtrar").addEventListener("click", carregarLogs);
+document.getElementById("btn-limpar").addEventListener("click", () => {
+  ["f-dt-ini","f-dt-fim","f-empresa","f-duprec"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  carregarLogs();
+});
+</script>
+</body>
+</html>

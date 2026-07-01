@@ -1,0 +1,453 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Integração Catálise</title>
+  <script>
+    (function () {
+      const t = localStorage.getItem("viasoft-theme") || "dark";
+      document.documentElement.setAttribute("data-bs-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    body { font-size: 0.9rem; }
+    #tabela-container { overflow-x: auto; }
+    .filtros-card .form-label { font-size: 0.8rem; margin-bottom: 2px; }
+    .filtros-card .form-control,
+    .filtros-card .form-select { font-size: 0.85rem; padding: 3px 8px; }
+    .selecionado-row td { background-color: rgba(13, 110, 253, 0.1) !important; }
+  </style>
+</head>
+<body>
+
+
+<nav class="navbar navbar-catalise px-3 py-2">
+  <span class="navbar-brand mb-0 fw-semibold">
+    <i class="bi bi-bank2 me-2"></i>Integração Catálise — Duplicatas a Receber
+  </span>
+  <div class="d-flex gap-2">
+    <a href="/catalise_logs.html" class="btn btn-sm btn-outline-light">
+      <i class="bi bi-journal-text me-1"></i>Logs
+    </a>
+    <a href="/catalise_config.html" class="btn btn-sm btn-outline-light">
+      <i class="bi bi-gear me-1"></i>Configurações
+    </a>
+    <button id="btn-tema" class="btn btn-sm btn-outline-light"></button>
+  </div>
+</nav>
+
+<!-- Filtros -->
+<div class="container-fluid py-2 px-3 filtros-card">
+  <div class="card">
+    <div class="card-body py-2">
+      <div class="row g-2 align-items-end">
+        <div class="col-auto">
+          <label class="form-label">Vencimento de</label>
+          <input type="date" class="form-control" id="f-vencto-ini">
+        </div>
+        <div class="col-auto">
+          <label class="form-label">até</label>
+          <input type="date" class="form-control" id="f-vencto-fim">
+        </div>
+        <div class="col-auto">
+          <label class="form-label">Emissão de</label>
+          <input type="date" class="form-control" id="f-emissao-ini">
+        </div>
+        <div class="col-auto">
+          <label class="form-label">até</label>
+          <input type="date" class="form-control" id="f-emissao-fim">
+        </div>
+        <div class="col-auto">
+          <label class="form-label">Status Catálise</label>
+          <select class="form-select" id="f-status">
+            <option value="">Todos</option>
+            <option value="Comprado">Comprado</option>
+            <option value="Finalizado">Finalizado</option>
+            <option value="Removido">Removido</option>
+          </select>
+        </div>
+        <div class="col-auto">
+          <label class="form-label">Situação</label>
+          <select class="form-select" id="f-situacao">
+            <option value="">Todas</option>
+            <option value="pendente">Não enviadas</option>
+            <option value="enviado">Enviadas</option>
+          </select>
+        </div>
+        <div class="col-auto d-flex gap-1">
+          <button class="btn btn-sm btn-primary" id="btn-filtrar">
+            <i class="bi bi-search me-1"></i>Filtrar
+          </button>
+          <button class="btn btn-sm btn-outline-secondary" id="btn-limpar">
+            <i class="bi bi-x-circle me-1"></i>Limpar
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Barra de ações -->
+<div class="container-fluid px-3 py-2">
+  <div class="d-flex gap-2 align-items-center flex-wrap">
+    <button class="btn btn-sm btn-success" id="btn-elegibilidade" title="Recalcular quais duplicatas são elegíveis conforme o período configurado">
+      <i class="bi bi-arrow-repeat me-1"></i>Recalcular Elegibilidade
+    </button>
+    <button class="btn btn-sm btn-primary" id="btn-gerar-remessa" disabled>
+      <i class="bi bi-send-fill me-1"></i>Gerar Remessa (<span id="qtd-sel">0</span>)
+    </button>
+    <button class="btn btn-sm btn-info text-dark" id="btn-atualizar-status">
+      <i class="bi bi-cloud-download me-1"></i>Atualizar Status Catálise
+    </button>
+    <button class="btn btn-sm btn-warning text-dark" id="btn-baixas">
+      <i class="bi bi-check2-circle me-1"></i>Enviar Baixas
+    </button>
+    <button class="btn btn-sm btn-outline-secondary ms-auto" id="btn-selec-todos" style="display:none;">
+      <i class="bi bi-check-all me-1"></i>Selecionar tudo
+    </button>
+    <button class="btn btn-sm btn-outline-secondary" id="btn-limpar-sel" style="display:none;">
+      <i class="bi bi-x-square me-1"></i>Limpar seleção
+    </button>
+    <span id="total-info" class="ms-2 text-muted small"></span>
+  </div>
+</div>
+
+<!-- Tabela -->
+<div class="container-fluid px-3" id="tabela-container">
+  <table class="table table-hover table-sm table-bordered" id="tabela-titulos">
+    <thead class="table-dark">
+      <tr>
+        <th style="width:38px;" class="text-center">
+          <input type="checkbox" id="chk-all" class="form-check-input">
+        </th>
+        <th style="width:70px;">Empresa</th>
+        <th>Duplicata</th>
+        <th>Cliente</th>
+        <th class="num-col">Valor</th>
+        <th class="num-col">Saldo</th>
+        <th>Vencimento</th>
+        <th>Nota</th>
+        <th class="text-center">Pago no ERP</th>
+        <th>Data Pagto.</th>
+        <th class="num-col">Valor Pago</th>
+        <th>Enviar Remessa?</th>
+        <th>Status Catálise</th>
+        <th class="text-center">Baixa Enviada</th>
+      </tr>
+    </thead>
+    <tbody id="tbody"></tbody>
+  </table>
+  <div id="vazio" class="text-center py-5 text-muted" style="display:none;">
+    <i class="bi bi-inbox fs-1 d-block mb-2"></i>Nenhuma duplicata elegível encontrada.
+    <br><small>Execute "Recalcular Elegibilidade" para atualizar a lista.</small>
+  </div>
+</div>
+
+<!-- Modal confirmação remessa -->
+<div class="modal fade" id="modal-remessa" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-send me-2"></i>Confirmar Remessa</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="mb-3">
+          <div id="resumo-remessa" class="alert alert-info"></div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input" type="checkbox" id="chk-reenvio">
+          <label class="form-check-label" for="chk-reenvio">
+            <strong>Reenvio</strong> — marcar títulos como reenvio na Catálise (campo <code>reenvio: 1</code>)
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button class="btn btn-primary" id="btn-confirmar-remessa">
+          <i class="bi bi-send-fill me-1"></i>Enviar Remessa
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/assets/catalise.js"></script>
+<script>
+inicializarTema();
+
+let _ctx = null;
+let _titulos = [];
+let _selecionados = new Set();
+
+(async () => {
+  _ctx = await verificarAcesso();
+  if (!_ctx) return;
+  await carregarTitulos();
+})();
+
+/* ── Filtros ── */
+function fmtDateParam(id) {
+  const v = document.getElementById(id).value;
+  if (!v) return null;
+  const [y, m, d] = v.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+async function carregarTitulos() {
+  const tbody = document.getElementById("tbody");
+  tbody.innerHTML = `<tr><td colspan="14" class="text-center py-4">
+    <span class="spinner-border spinner-border-sm me-2"></span>Carregando...</td></tr>`;
+
+  const params = new URLSearchParams();
+  const vi = fmtDateParam("f-vencto-ini");
+  const vf = fmtDateParam("f-vencto-fim");
+  const ei = fmtDateParam("f-emissao-ini");
+  const ef = fmtDateParam("f-emissao-fim");
+  if (vi) params.set("vencto_ini", vi);
+  if (vf) params.set("vencto_fim", vf);
+  if (ei) params.set("emissao_ini", ei);
+  if (ef) params.set("emissao_fim", ef);
+  const st = document.getElementById("f-status").value;
+  const si = document.getElementById("f-situacao").value;
+  if (st) params.set("status_catalise", st);
+  if (si) params.set("situacao", si);
+
+  try {
+    const r = await fetch("/api/catalise/titulos?" + params.toString());
+    _titulos = await r.json();
+    if (_titulos.erro) throw new Error(_titulos.erro);
+    _selecionados.clear();
+    renderTabela();
+  } catch (e) {
+    tbody.innerHTML = `<tr><td colspan="14" class="text-danger text-center py-3">Erro: ${e.message}</td></tr>`;
+  }
+}
+
+function renderTabela() {
+  const tbody = document.getElementById("tbody");
+  const vazio = document.getElementById("vazio");
+
+  if (!_titulos.length) {
+    tbody.innerHTML = "";
+    vazio.style.display = "";
+    atualizarContadores();
+    return;
+  }
+  vazio.style.display = "none";
+
+  tbody.innerHTML = _titulos.map((t, i) => {
+    const sel      = _selecionados.has(i);
+    const jaEnviado = t.enviado_remessa === "S";
+    const pago      = t.quitada === "S";
+    const parcial   = !pago && t.valor_pago > 0;
+    const rowCls    = sel ? "selecionado-row" : pago ? "table-success" : "";
+    const disabledAttr = (jaEnviado || pago)
+      ? `disabled title="${pago ? 'Já pago no ERP' : 'Já enviado'}"`
+      : "";
+    const pagoBadge = pago
+      ? '<span class="badge bg-success">Sim</span>'
+      : parcial
+        ? '<span class="badge bg-warning text-dark">Parcial</span>'
+        : '<span class="badge bg-secondary">Não</span>';
+    return `<tr class="${rowCls}" data-idx="${i}">
+      <td class="text-center">
+        <input type="checkbox" class="form-check-input chk-titulo" data-idx="${i}" ${sel ? "checked" : ""} ${disabledAttr}>
+      </td>
+      <td class="text-center font-monospace small">${t.empresa || "—"}</td>
+      <td class="font-monospace">${t.duprec}</td>
+      <td>${t.nome || t.cliente}</td>
+      <td class="num-col">${fmtMoeda(t.valor)}</td>
+      <td class="num-col ${t.saldo === 0 ? "text-success fw-semibold" : ""}">${fmtMoeda(t.saldo)}</td>
+      <td>${t.dtvencto || "—"}</td>
+      <td>${t.nota_origem || "—"}</td>
+      <td class="text-center">${pagoBadge}</td>
+      <td>${t.dtbaixa || "—"}</td>
+      <td class="num-col">${t.valor_pago > 0 ? fmtMoeda(t.valor_pago) : "—"}</td>
+      <td class="text-center">${simNao(sel ? "S" : "N")}</td>
+      <td>${statusBadge(t.status_catalise)}</td>
+      <td class="text-center">${t.baixa_enviada === "S"
+        ? `<span class="badge bg-info text-dark" title="${t.dt_baixa_enviada || ""}"><i class="bi bi-check2"></i> ${t.dt_baixa_enviada || "Sim"}</span>`
+        : '<span class="text-muted small">—</span>'}</td>
+    </tr>`;
+  }).join("");
+
+  tbody.querySelectorAll(".chk-titulo").forEach(chk => {
+    chk.addEventListener("change", (e) => {
+      const idx = parseInt(e.target.dataset.idx);
+      e.target.checked ? _selecionados.add(idx) : _selecionados.delete(idx);
+      const row = tbody.querySelector(`tr[data-idx="${idx}"]`);
+      if (row) {
+        row.classList.toggle("selecionado-row", e.target.checked);
+        row.cells[11].innerHTML = simNao(e.target.checked ? "S" : "N");
+      }
+      atualizarContadores();
+    });
+  });
+
+  document.getElementById("chk-all").checked = false;
+  document.getElementById("btn-selec-todos").style.display = "";
+  document.getElementById("btn-limpar-sel").style.display = "";
+  atualizarContadores();
+
+  document.getElementById("total-info").textContent =
+    `${_titulos.length} título(s) — Total: ${fmtMoeda(_titulos.reduce((s, t) => s + t.valor, 0))}`;
+}
+
+function atualizarContadores() {
+  const qtd = _selecionados.size;
+  document.getElementById("qtd-sel").textContent = qtd;
+  document.getElementById("btn-gerar-remessa").disabled = qtd === 0;
+}
+
+/* ── Eventos ── */
+document.getElementById("btn-filtrar").addEventListener("click", carregarTitulos);
+document.getElementById("btn-limpar").addEventListener("click", () => {
+  ["f-vencto-ini","f-vencto-fim","f-emissao-ini","f-emissao-fim"].forEach(id => {
+    document.getElementById(id).value = "";
+  });
+  document.getElementById("f-status").value = "";
+  document.getElementById("f-situacao").value = "";
+  carregarTitulos();
+});
+
+document.getElementById("chk-all").addEventListener("change", (e) => {
+  document.querySelectorAll(".chk-titulo:not(:disabled)").forEach(chk => {
+    chk.checked = e.target.checked;
+    const idx = parseInt(chk.dataset.idx);
+    e.target.checked ? _selecionados.add(idx) : _selecionados.delete(idx);
+    const row = document.querySelector(`tr[data-idx="${idx}"]`);
+    if (row) {
+      row.classList.toggle("selecionado-row", e.target.checked);
+      row.cells[8].innerHTML = simNao(e.target.checked ? "S" : "N");
+    }
+  });
+  atualizarContadores();
+});
+
+document.getElementById("btn-selec-todos").addEventListener("click", () => {
+  document.getElementById("chk-all").checked = true;
+  document.getElementById("chk-all").dispatchEvent(new Event("change"));
+});
+
+document.getElementById("btn-limpar-sel").addEventListener("click", () => {
+  document.getElementById("chk-all").checked = false;
+  document.getElementById("chk-all").dispatchEvent(new Event("change"));
+});
+
+document.getElementById("btn-elegibilidade").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-elegibilidade");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Calculando...';
+  try {
+    const r = await fetch("/api/catalise/titulos/elegibilidade", { method: "POST" });
+    const d = await r.json();
+    if (d.ok) {
+      toast(`Elegibilidade recalculada: ${d.elegiveis} duplicata(s) elegíveis.`, "success");
+      await carregarTitulos();
+    } else {
+      toast("Erro: " + (d.erro || "Falha."), "danger");
+    }
+  } catch (e) {
+    toast("Erro: " + e.message, "danger");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-arrow-repeat me-1"></i>Recalcular Elegibilidade';
+  }
+});
+
+document.getElementById("btn-gerar-remessa").addEventListener("click", () => {
+  const sel = [..._selecionados].map(i => _titulos[i]);
+  const total = sel.reduce((s, t) => s + t.valor, 0);
+  document.getElementById("resumo-remessa").innerHTML =
+    `<strong>${sel.length}</strong> título(s) selecionado(s)<br>` +
+    `Valor total face: <strong>${fmtMoeda(total)}</strong>`;
+  document.getElementById("chk-reenvio").checked = false;
+  new bootstrap.Modal(document.getElementById("modal-remessa")).show();
+});
+
+document.getElementById("btn-confirmar-remessa").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-confirmar-remessa");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando...';
+  const sel = [..._selecionados].map(i => ({
+    empresa: _titulos[i].empresa,
+    duprec:  _titulos[i].duprec,
+  }));
+  const reenvio = document.getElementById("chk-reenvio").checked;
+  try {
+    const r = await fetch("/api/catalise/remessa/gerar", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ titulos: sel, usuario: _ctx.userId, reenvio }),
+    });
+    const d = await r.json();
+    bootstrap.Modal.getInstance(document.getElementById("modal-remessa")).hide();
+    if (d.ok) {
+      let msg = `Remessa enviada: ${d.enviados} título(s).`;
+      if (d.erros && d.erros.length) msg += ` ${d.erros.length} com erro.`;
+      toast(msg, d.erros?.length ? "warning" : "success");
+      if (d.erros?.length) {
+        console.warn("Erros na remessa:", d.erros);
+        toast("Verifique os logs para detalhes dos erros.", "info");
+      }
+    } else {
+      toast("Erro: " + (d.erro || "Falha ao gerar remessa."), "danger");
+    }
+    await carregarTitulos();
+  } catch (e) {
+    toast("Erro: " + e.message, "danger");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-send-fill me-1"></i>Enviar Remessa';
+  }
+});
+
+document.getElementById("btn-atualizar-status").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-atualizar-status");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Atualizando...';
+  try {
+    const r = await fetch("/api/catalise/status/atualizar", { method: "POST" });
+    const d = await r.json();
+    if (d.ok) {
+      toast(`Status atualizado: ${d.atualizados} título(s) atualizados.`, "success");
+      await carregarTitulos();
+    } else {
+      toast("Erro: " + (d.erro || "Falha."), "danger");
+    }
+  } catch (e) {
+    toast("Erro: " + e.message, "danger");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-cloud-download me-1"></i>Atualizar Status Catálise';
+  }
+});
+
+document.getElementById("btn-baixas").addEventListener("click", async () => {
+  const btn = document.getElementById("btn-baixas");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Enviando...';
+  try {
+    const r = await fetch("/api/catalise/baixa/enviar", { method: "POST" });
+    const d = await r.json();
+    if (d.ok) {
+      toast(d.msg || `Baixas enviadas: ${d.enviados} título(s).`, d.enviados ? "success" : "info");
+    } else {
+      toast("Erro: " + (d.erro || "Falha."), "danger");
+    }
+  } catch (e) {
+    toast("Erro: " + e.message, "danger");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '<i class="bi bi-check2-circle me-1"></i>Enviar Baixas';
+  }
+});
+</script>
+</body>
+</html>

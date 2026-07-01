@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catálise — Aba Duplicata</title>
+  <script>
+    (function () {
+      const t = localStorage.getItem("viasoft-theme") || "dark";
+      document.documentElement.setAttribute("data-bs-theme", t);
+    })();
+  </script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/assets/style.css">
+  <style>
+    body { background: transparent; padding: 1rem; }
+    .campo-label { font-size: 0.75rem; color: var(--bs-secondary-color); text-transform: uppercase; letter-spacing: .04em; }
+    .campo-valor { font-size: 0.95rem; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<div id="loading-overlay" class="loading-overlay">
+  <div class="text-center">
+    <div class="spinner-border text-primary" style="width:2rem;height:2rem;" role="status"></div>
+  </div>
+</div>
+
+<div id="conteudo" style="display:none;">
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <h6 class="mb-0 fw-semibold"><i class="bi bi-bank2 me-2 text-primary"></i>Situação na Catálise FIDC</h6>
+    <a href="/catalise_integracao.html" class="btn btn-sm btn-outline-primary">
+      <i class="bi bi-box-arrow-up-right me-1"></i>Abrir Integração
+    </a>
+  </div>
+
+  <div id="sem-registro" class="alert alert-secondary d-flex align-items-center gap-2" style="display:none !important;">
+    <i class="bi bi-info-circle"></i>
+    <span>Esta duplicata ainda não foi processada na integração Catálise.</span>
+  </div>
+
+  <div id="painel-dados" style="display:none;">
+    <div class="row g-3">
+      <div class="col-6 col-md-3">
+        <div class="campo-label">Elegível</div>
+        <div class="campo-valor" id="v-elegivel">—</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="campo-label">Enviado em Remessa</div>
+        <div class="campo-valor" id="v-enviado">—</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="campo-label">Data de Envio</div>
+        <div class="campo-valor" id="v-data-envio">—</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="campo-label">Usuário de Envio</div>
+        <div class="campo-valor" id="v-usuario">—</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="campo-label">Status Catálise</div>
+        <div class="campo-valor" id="v-status">—</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="campo-label">Atualizado em</div>
+        <div class="campo-valor" id="v-dt-status">—</div>
+      </div>
+      <div class="col-12 col-md-6">
+        <div class="campo-label">ID da Remessa</div>
+        <div class="campo-valor font-monospace small" id="v-id-remessa" style="word-break:break-all;">—</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="erro-carregamento" class="alert alert-danger mt-2" style="display:none;"></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/assets/catalise.js"></script>
+<script>
+(async () => {
+  const ctx = await aguardarContextoERP();
+  const empresa = ctx.empresa;
+
+  // O DUPREC vem via query string: ?duprec=XXXXXX
+  const params  = new URLSearchParams(window.location.search);
+  const duprec  = params.get("duprec");
+
+  const overlay  = document.getElementById("loading-overlay");
+  const conteudo = document.getElementById("conteudo");
+
+  if (!duprec || !empresa) {
+    overlay.remove();
+    conteudo.style.display = "";
+    document.getElementById("sem-registro").style.display = "";
+    document.getElementById("sem-registro").textContent = "Parâmetros insuficientes (empresa/duplicata).";
+    return;
+  }
+
+  try {
+    const r = await fetch(`/api/catalise/titulo/${empresa}/${encodeURIComponent(duprec)}`);
+    const d = await r.json();
+
+    overlay.remove();
+    conteudo.style.display = "";
+
+    if (d.erro) {
+      document.getElementById("erro-carregamento").textContent = d.erro;
+      document.getElementById("erro-carregamento").style.display = "";
+      return;
+    }
+
+    const temRegistro = d.elegivel === "S" || d.enviado_remessa === "S" || d.status_catalise;
+
+    if (!temRegistro) {
+      document.getElementById("sem-registro").style.removeProperty("display");
+      return;
+    }
+
+    document.getElementById("painel-dados").style.display = "";
+    document.getElementById("v-elegivel").innerHTML    = simNao(d.elegivel);
+    document.getElementById("v-enviado").innerHTML     = simNao(d.enviado_remessa);
+    document.getElementById("v-data-envio").textContent  = d.data_envio || "—";
+    document.getElementById("v-usuario").textContent     = d.usuario_envio || "—";
+    document.getElementById("v-status").innerHTML        = statusBadge(d.status_catalise);
+    document.getElementById("v-dt-status").textContent   = d.dt_status || "—";
+    document.getElementById("v-id-remessa").textContent  = d.id_remessa || "—";
+  } catch (e) {
+    overlay.remove();
+    conteudo.style.display = "";
+    document.getElementById("erro-carregamento").textContent = "Erro ao carregar: " + e.message;
+    document.getElementById("erro-carregamento").style.display = "";
+  }
+})();
+</script>
+</body>
+</html>

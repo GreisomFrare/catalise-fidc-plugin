@@ -22,9 +22,20 @@ def _sequence_exists(conn, seq_name):
         return cur.fetchone()[0] > 0
 
 
+def _column_exists(conn, table_name, col_name):
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COUNT(*) FROM ALL_TAB_COLUMNS "
+            "WHERE TABLE_NAME = :t AND COLUMN_NAME = :c AND OWNER = 'VIASOFT'",
+            t=table_name.upper(), c=col_name.upper(),
+        )
+        return cur.fetchone()[0] > 0
+
+
 def init_catalise_tables(conn):
     _create_config(conn)
     _create_titulo(conn)
+    _migrate_titulo(conn)
     _create_log(conn)
     conn.commit()
 
@@ -76,6 +87,19 @@ def _create_titulo(conn):
                 CONSTRAINT UQ_U_CAT_TIT UNIQUE (EMPRESA, DUPREC)
             )
         """)
+
+
+def _migrate_titulo(conn):
+    """Adiciona colunas novas à tabela existente — idempotente."""
+    with conn.cursor() as cur:
+        if not _column_exists(conn, "U_CATALISE_TITULO", "BAIXA_ENVIADA"):
+            cur.execute(
+                "ALTER TABLE VIASOFT.U_CATALISE_TITULO ADD BAIXA_ENVIADA CHAR(1) DEFAULT 'N'"
+            )
+        if not _column_exists(conn, "U_CATALISE_TITULO", "DT_BAIXA_ENVIADA"):
+            cur.execute(
+                "ALTER TABLE VIASOFT.U_CATALISE_TITULO ADD DT_BAIXA_ENVIADA DATE"
+            )
 
 
 def _create_log(conn):

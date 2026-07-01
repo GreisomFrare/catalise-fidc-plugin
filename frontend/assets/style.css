@@ -1,0 +1,55 @@
+/* ── Loading overlay ── */
+.loading-overlay {
+  position: fixed;
+  inset: 0;
+  background: var(--bs-body-bg);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Navbar ── */
+.navbar-catalise {
+  background-color: #1a1a2e !important;
+}
+.navbar-catalise .navbar-brand,
+.navbar-catalise .nav-link {
+  color: rgba(255, 255, 255, 0.85);
+}
+.navbar-catalise .nav-link:hover {
+  color: #fff;
+}
+
+/* ── Status badge ── */
+.badge-comprado   { background-color: #0d6efd; }
+.badge-finalizado { background-color: #198754; }
+.badge-removido   { background-color: #6c757d; }
+.badge-pendente   { background-color: #ffc107; color: #000; }
+
+/* ── Table ── */
+.table-sm td,
+.table-sm th {
+  font-size: 0.875rem;
+  vertical-align: middle;
+}
+.table-hover tbody tr:hover td {
+  cursor: pointer;
+}
+
+/* ── Alerta de acesso negado ── */
+.acesso-negado {
+  position: fixed;
+  inset: 0;
+  background: var(--bs-body-bg);
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ── Utilitários numéricos ── */
+.num-col {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
