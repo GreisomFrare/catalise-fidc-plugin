@@ -1,5 +1,5 @@
 """
-DDL das tabelas Oracle customizadas do plug-in Catálise.
+DDL das tabelas Oracle customizadas da integração Catálise.
 Executado uma vez na inicialização do app — idempotente.
 """
 
@@ -30,11 +30,11 @@ def init_catalise_tables(conn):
 
 
 def _create_config(conn):
-    if _table_exists(conn, "PLUGGY_CATALISE_CONFIG"):
+    if _table_exists(conn, "U_CATALISE_CONFIG"):
         return
     with conn.cursor() as cur:
         cur.execute("""
-            CREATE TABLE VIASOFT.PLUGGY_CATALISE_CONFIG (
+            CREATE TABLE VIASOFT.U_CATALISE_CONFIG (
                 ID                    NUMBER(10)    NOT NULL,
                 ATIVA                 CHAR(1)       DEFAULT 'N',
                 TOKEN                 VARCHAR2(500),
@@ -42,25 +42,25 @@ def _create_config(conn):
                 URL_HOMOLOGACAO       VARCHAR2(200),
                 URL_STAGING           VARCHAR2(200),
                 PERIODO_ELEGIBILIDADE NUMBER(5)     DEFAULT 10,
-                CONSTRAINT PK_PLUGGY_CAT_CFG PRIMARY KEY (ID)
+                CONSTRAINT PK_U_CAT_CFG PRIMARY KEY (ID)
             )
         """)
         cur.execute("""
-            INSERT INTO VIASOFT.PLUGGY_CATALISE_CONFIG (ID, ATIVA, PERIODO_ELEGIBILIDADE)
+            INSERT INTO VIASOFT.U_CATALISE_CONFIG (ID, ATIVA, PERIODO_ELEGIBILIDADE)
             VALUES (1, 'N', 10)
         """)
 
 
 def _create_titulo(conn):
-    if not _sequence_exists(conn, "SEQ_PLUGGY_CAT_TIT"):
+    if not _sequence_exists(conn, "SEQ_U_CAT_TIT"):
         with conn.cursor() as cur:
-            cur.execute("CREATE SEQUENCE VIASOFT.SEQ_PLUGGY_CAT_TIT START WITH 1 INCREMENT BY 1 NOCACHE")
+            cur.execute("CREATE SEQUENCE VIASOFT.SEQ_U_CAT_TIT START WITH 1 INCREMENT BY 1 NOCACHE")
 
-    if _table_exists(conn, "PLUGGY_CATALISE_TITULO"):
+    if _table_exists(conn, "U_CATALISE_TITULO"):
         return
     with conn.cursor() as cur:
         cur.execute("""
-            CREATE TABLE VIASOFT.PLUGGY_CATALISE_TITULO (
+            CREATE TABLE VIASOFT.U_CATALISE_TITULO (
                 ID              NUMBER(10)   NOT NULL,
                 EMPRESA         VARCHAR2(10) NOT NULL,
                 DUPREC          VARCHAR2(20) NOT NULL,
@@ -72,22 +72,22 @@ def _create_titulo(conn):
                 ID_REMESSA      VARCHAR2(500),
                 STATUS_CATALISE VARCHAR2(30),
                 DT_STATUS       DATE,
-                CONSTRAINT PK_PLUGGY_CAT_TIT  PRIMARY KEY (ID),
-                CONSTRAINT UQ_PLUGGY_CAT_TIT  UNIQUE (EMPRESA, DUPREC)
+                CONSTRAINT PK_U_CAT_TIT PRIMARY KEY (ID),
+                CONSTRAINT UQ_U_CAT_TIT UNIQUE (EMPRESA, DUPREC)
             )
         """)
 
 
 def _create_log(conn):
-    if not _sequence_exists(conn, "SEQ_PLUGGY_CAT_LOG"):
+    if not _sequence_exists(conn, "SEQ_U_CAT_LOG"):
         with conn.cursor() as cur:
-            cur.execute("CREATE SEQUENCE VIASOFT.SEQ_PLUGGY_CAT_LOG START WITH 1 INCREMENT BY 1 NOCACHE")
+            cur.execute("CREATE SEQUENCE VIASOFT.SEQ_U_CAT_LOG START WITH 1 INCREMENT BY 1 NOCACHE")
 
-    if _table_exists(conn, "PLUGGY_CATALISE_LOG"):
+    if _table_exists(conn, "U_CATALISE_LOG"):
         return
     with conn.cursor() as cur:
         cur.execute("""
-            CREATE TABLE VIASOFT.PLUGGY_CATALISE_LOG (
+            CREATE TABLE VIASOFT.U_CATALISE_LOG (
                 SEQ       NUMBER(10)    NOT NULL,
                 COD_ERRO  VARCHAR2(20),
                 DESC_ERRO VARCHAR2(2000),
@@ -95,6 +95,6 @@ def _create_log(conn):
                 EMPRESA   VARCHAR2(10),
                 DUPREC    VARCHAR2(20),
                 ENDPOINT  VARCHAR2(200),
-                CONSTRAINT PK_PLUGGY_CAT_LOG PRIMARY KEY (SEQ)
+                CONSTRAINT PK_U_CAT_LOG PRIMARY KEY (SEQ)
             )
         """)
